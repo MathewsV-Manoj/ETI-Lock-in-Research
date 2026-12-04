@@ -1,0 +1,848 @@
+
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+% ==================================================
+% PACKAGES AND FORMATTING
+% ==================================================
+\usepackage[a4paper,margin=1.25cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{circuitikz}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage{balance}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+
+\sisetup{detect-all}
+\setlength{\columnsep}{0.5cm}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{1pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\floatsep}{5pt}
+\setlength{\intextsep}{5pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+
+\setlist{nosep,leftmargin=*}
+\captionsetup{
+ font=small,
+ labelfont=bf,
+ justification=centering
+}
+\graphicspath{{./}}
+
+% ==================================================
+% TITLE
+% ==================================================
+
+\title{\textbf{Continuous Electrode--Tissue Impedance
+Tracking in Ear-EEG Using I/Q Lock-in Amplification}}
+
+\author{
+Mathews V Manoj\\
+Department of Electronics and Communication Engineering\\
+Muthoot Institute of Technology and Science, Kerala
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% ==================================================
+% ABSTRACT
+% ==================================================
+
+\begin{abstract}
+Continuous electrode--tissue interface (ETI) monitoring
+helps maintain reliable ear-electroencephalography
+(ear-EEG) recordings. This work investigates a
+sub-100\,Hz sinusoidal probe recovered using
+in-phase/quadrature (I/Q) lock-in detection, with a
+Randles-type interface model and reproducible Python
+simulations. For the representative simulated
+electrode, the noise-limited relative impedance error
+is approximately $10^{-5}$, around three orders of
+magnitude below a nominal 1\% estimation-error
+requirement. Thus, noise is not the principal
+bottleneck. The dominant practical limitations are
+probe dynamic range, contamination of the EEG by the
+probe and its motion sidebands, interference leakage,
+tracking latency and single-frequency model ambiguity.
+Four mitigations are evaluated: comb-locked integration,
+coherent probe subtraction, two-tone impedance
+identification and adaptive phasor tracking. Coherent
+subtraction reduces the simulated residual from
+31.6 to 9.0\,$\mu$V at 5\% ETI motion and 1\,$\mu$A,
+but introduces a frequency-dependent EEG distortion
+around the probe. Adaptive tracking reduces the
+reported settling time from 90 to 9\,ms at the cost
+of approximately seven times greater static error.
+\end{abstract}
+
+% ==================================================
+% 1. INTRODUCTION
+% ==================================================
+
+\section{Introduction}
+
+Ear-EEG provides a compact approach to
+electrophysiological monitoring. However, dry
+electrodes are susceptible to contact variations
+and motion, causing changes in electrode--tissue
+impedance.
+
+Continuous ETI monitoring should estimate the
+interface without significantly degrading the
+underlying EEG. Since physiological EEG and the
+impedance probe can occupy overlapping frequency
+regions, conventional frequency separation alone
+is insufficient.
+
+Coherent lock-in detection provides an alternative
+by exploiting the known frequency and phase of an
+injected sinusoidal current. Previous work has
+characterised ear-EEG recording methods
+\cite{mikkelsen2015}. Electrode-interface noise and
+biopotential measurement considerations are also
+important in this application
+\cite{webster2010,huigen2002}.
+
+This work evaluates an I/Q lock-in architecture
+and four complementary improvements.
+
+\textbf{Contributions:}
+(i) a noise-limited accuracy and SNR analysis;
+(ii) numerical quantification of the practical
+drawbacks; and (iii) four mitigation approaches,
+each evaluated with its associated trade-offs.
+
+% ==================================================
+% 2. SIGNAL AND INTERFACE MODEL
+% ==================================================
+
+\section{Electrode--Tissue Signal Model}
+
+\subsection{Equivalent Circuit}
+
+The interface is represented by a simplified
+Randles-type model comprising a series resistance
+and a parallel resistance-capacitance network:
+
+\begin{equation}
+Z(f)=R_s+
+\frac{R_p}{1+j2\pi fR_pC_p}.
+\label{eq:eti}
+\end{equation}
+
+\begin{table}[t]
+\centering
+\caption{ETI model and simulation parameters.}
+\label{tab:params}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & Value\\
+\midrule
+$R_s,R_p,C_p$ & 10 k$\Omega$, 500 k$\Omega$, 47 nF\\
+Corner frequency $f_c$ & 6.77 Hz\\
+Probe frequency $f_0$ & 30 Hz\\
+Probe current $I_0$ & 1 $\mu$A\\
+Sampling frequency & 1 kHz\\
+Synthetic EEG & 10 $\mu$V RMS, 1--45 Hz\\
+EEG spectrum & $1/f^{1.2}$ + alpha bump\\
+Amplifier noise & 0.15 $\mu$V/$\sqrt{\mathrm{Hz}}$\\
+Mains components & 200 $\mu$V at 50 Hz;\\
+& 50 $\mu$V at 150 Hz\\
+Random seed & 7\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The corner frequency is
+
+\begin{equation}
+f_c=\frac{1}{2\pi R_pC_p}=6.77\,\mathrm{Hz}.
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\begin{circuitikz}[scale=0.72,transform shape]
+\draw (0,0) to[R,l=$R_s$] (2,0) -- (3,0);
+\draw (3,0) to[R,l=$R_p$] (3,-2);
+\draw (3,0) -- (5,0) to[C,l=$C_p$] (5,-2);
+\draw (3,-2) -- (5,-2);
+\end{circuitikz}
+\caption{Simplified Randles-type ETI equivalent circuit.}
+\label{fig:circuit}
+\end{figure}
+
+At 30 Hz, the simulation gives
+
+\begin{equation}
+Z(30)=112.7\,\mathrm{k\Omega}\angle-72.3^\circ.
+\end{equation}
+
+For a sinusoidal probe current,
+
+\begin{equation}
+A=I_0|Z(30)|=112.7\,\mathrm{mV}.
+\end{equation}
+
+The measured signal is modelled as
+
+\begin{align}
+x(t)=&
+A\cos(\omega_0t+\phi)+e(t)+m(t)\nonumber\\
+&+a(t)+n(t)+d(t),
+\end{align}
+
+where $e(t)$ is EEG, $m(t)$ is mains interference,
+$a(t)$ represents motion and EMG artefacts,
+$n(t)$ is electronic noise and $d(t)$ is drift.
+
+% ==================================================
+% 3. I/Q LOCK-IN DEMODULATION
+% ==================================================
+
+\section{I/Q Lock-in Demodulation}
+
+The injected probe response is
+
+\begin{equation}
+x_p(t)=A\cos(\omega_0t+\phi).
+\end{equation}
+
+Multiplication by the cosine reference gives
+
+\begin{align}
+x_p(t)\cos(\omega_0t)
+=&\frac{A}{2}\cos\phi\nonumber\\
+&+\frac{A}{2}\cos(2\omega_0t+\phi).
+\end{align}
+
+After low-pass filtering, the second-harmonic
+component is rejected:
+
+\begin{equation}
+I=\frac{A}{2}\cos\phi.
+\end{equation}
+
+Similarly,
+
+\begin{align}
+x_p(t)\sin(\omega_0t)
+=&\frac{A}{2}\sin(2\omega_0t+\phi)\nonumber\\
+&-\frac{A}{2}\sin\phi.
+\end{align}
+
+Therefore,
+
+\begin{equation}
+Q=-\frac{A}{2}\sin\phi.
+\end{equation}
+
+The impedance magnitude and phase are recovered as
+
+\begin{equation}
+|Z(f_0)|=\frac{2}{I_0}\sqrt{I^2+Q^2}
+\end{equation}
+
+and
+
+\begin{equation}
+\phi=\operatorname{atan2}(-Q,I).
+\end{equation}
+
+Both channels are necessary because the interface
+phase is generally unknown. Phase-sensitive
+detection is a standard lock-in measurement
+principle \cite{sr830}.
+
+% ==================================================
+% 4. SUITABILITY AND NOISE PERFORMANCE
+% ==================================================
+
+\section{Suitability and Noise Performance}
+
+The injected probe has a known phase reference.
+Uncorrelated EEG components do not normally
+maintain a fixed phase relationship with this
+reference. After multiplication and averaging,
+their contribution approaches zero mean.
+
+For a rectangular integration window of duration
+$T$, the one-sided equivalent noise bandwidth is
+
+\begin{equation}
+B_n=\frac{1}{2T}.
+\end{equation}
+
+Let $e_n$ be the one-sided noise spectral density.
+The two-sided input PSD is $e_n^2/2$. After
+mixing, the baseband PSD is approximately
+$e_n^2/4$. Hence,
+
+\begin{equation}
+\sigma_I^2=\sigma_Q^2
+=\frac{e_n^2}{4}(2B_n)
+=\frac{e_n^2B_n}{2}.
+\end{equation}
+
+The relative magnitude error is approximately
+
+\begin{align}
+\frac{\sigma_{|Z|}}{|Z|}
+&=\frac{2\sigma_I}{A}\nonumber\\
+&=\frac{\sqrt{2}e_n\sqrt{B_n}}{A}\nonumber\\
+&=\frac{e_n}{A\sqrt{T}}.
+\label{eq:error}
+\end{align}
+
+The input SNR over bandwidth $B_{\mathrm{in}}$ is
+$(A^2/2)/(e_n^2B_{\mathrm{in}})$, while the output
+complex-envelope SNR is $(A^2/4)/(e_n^2B_n)$.
+Their ratio is
+
+\begin{equation}
+G=\frac{B_{\mathrm{in}}}{2B_n}
+=B_{\mathrm{in}}T.
+\end{equation}
+
+Thus,
+
+\begin{equation}
+G_{\mathrm{dB}}=
+10\log_{10}(B_{\mathrm{in}}T).
+\end{equation}
+
+Here $2B_n=1/T$ is the equivalent passband
+width. For $B_{\mathrm{in}}=100$ Hz, the gain is
+10 dB at 0.1 s and 20 dB at 1 s.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]
+{fig1_error_vs_T.png}
+\caption{Monte-Carlo relative impedance error
+compared with theoretical prediction.}
+\label{fig:error}
+\end{figure}
+
+The simulated local noise density is
+0.272 $\mu$V/$\sqrt{\mathrm{Hz}}$.
+
+\begin{table}[t]
+\centering
+\caption{Monte-Carlo and theoretical relative error.}
+\label{tab:err}
+\small
+\begin{tabular}{@{}ccc@{}}
+\toprule
+$T$ (s) & Monte-Carlo & Theory\\
+\midrule
+0.1 & $1.08\times10^{-5}$ & $7.63\times10^{-6}$\\
+0.2 & $8.36\times10^{-6}$ & $5.40\times10^{-6}$\\
+0.5 & $4.32\times10^{-6}$ & $3.41\times10^{-6}$\\
+1.0 & $2.91\times10^{-6}$ & $2.41\times10^{-6}$\\
+2.0 & $1.85\times10^{-6}$ & $1.71\times10^{-6}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Monte-Carlo error is approximately 1.3--1.4
+times the simplified prediction. The coloured
+EEG spectrum and finite-window sidelobes explain
+why the white-noise approximation is not exact.
+
+\textbf{Key finding:} The simulated error is
+approximately $10^{-5}$, while a nominal 1\%
+accuracy requirement corresponds to $10^{-2}$.
+There is therefore roughly $10^3$ margin in
+noise-limited accuracy. Noise is not the main
+engineering bottleneck; the limitations below
+are more important.
+
+% ==================================================
+% 5. QUANTIFIED DRAWBACKS
+% ==================================================
+
+\section{Practical Drawbacks}
+
+Table~\ref{tab:drawbacks} quantifies the main
+limitations using the simulation and analytical
+estimates.
+
+\begin{table*}[t]
+\centering
+\caption{Quantified drawbacks of I/Q lock-in ETI extraction.}
+\label{tab:drawbacks}
+\small
+\begin{tabularx}{\textwidth}
+{@{}l>{\raggedright\arraybackslash}p{3.0cm}
+>{\raggedright\arraybackslash}X@{}}
+\toprule
+Drawback & Mechanism & Quantification\\
+\midrule
+
+D1: Dynamic range &
+The probe voltage is much larger than the EEG. &
+At 1 $\mu$A, $A=112.7$ mV versus 10 $\mu$V EEG:
+approximately 81 dB difference and 18.4 ADC bits
+for a 1 $\mu$V LSB.\\
+
+D2: EEG contamination &
+The probe lies inside the recorded EEG band;
+motion creates modulation sidebands. &
+At 5\% motion and 1 $\mu$A, notch filtering
+leaves 31.56 $\mu$V residual, compared with
+9.04 $\mu$V for coherent subtraction.\\
+
+D3: Latency versus precision &
+Long integration improves precision but slows
+tracking. &
+A 1 s boxcar has $2.15\times10^{-6}$ static RMS
+error and 790 ms settling; a 0.1 s boxcar has
+$9.62\times10^{-6}$ and 90 ms settling.\\
+
+D4: Interference leakage &
+Finite integration windows do not always
+reject mains and mixing images. &
+Worst simulated image leakage is 6.01\%;
+mains leakage is $4.38\times10^{-4}$ relative
+to $|Z|$. At $T=0.1$ s both are numerically
+near zero.\\
+
+D5: Model ambiguity &
+One complex measurement provides two real
+observations for three unknown circuit parameters. &
+Naive $1/f$ extrapolation from 30 to 10 Hz
+produces approximately +98\%, +18\% and
++2.6\% error for $R_p=150$, 500 and 1500 k$\Omega$.\\
+
+D6: Front-end non-idealities &
+Finite current-source output resistance and
+input shunt resistance alter the measured
+impedance. &
+For 0.1\% current-source error,
+$R_{\mathrm{out}}$ should exceed approximately
+113 M$\Omega$. A 10 M$\Omega$ shunt gives
+approximately 1.1\% error.\\
+
+D7: Coherent physiological interference
+and safety &
+A physiological component coherent with the
+reference can bias the estimate. Hardware
+current and isolation also require validation. &
+A component at the probe frequency is not
+rejected by averaging. Patient-current compliance
+cannot be claimed from this simulation; the
+applicable IEC requirements must be checked
+before hardware implementation.\\
+
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Probe Current Trade-off}
+
+Lowering the probe current reduces dynamic-range
+requirements but increases noise sensitivity.
+
+\begin{table}[t]
+\centering
+\caption{Probe-current trade-off at $T=0.1$ s.}
+\label{tab:current}
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$I_0$ & $A$ (mV) & DR (dB) & ADC bits\\
+\midrule
+10 nA & 1.13 & 41 & 11.7\\
+50 nA & 5.64 & 55 & 14.0\\
+100 nA & 11.27 & 61 & 15.0\\
+1 $\mu$A & 112.73 & 81 & 18.4\\
+10 $\mu$A & 1127.30 & 101 & 21.7\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For a 5 $\mu$V/$\sqrt{\mathrm{Hz}}$ EMG-like
+noise stress case, the predicted relative errors
+are approximately 1.4\%, 0.28\%, 0.14\%,
+0.014\% and 0.0014%, respectively.
+
+A 50--100 nA probe is therefore a useful
+simulation-based design range, balancing
+dynamic range against noise sensitivity.
+It is not a hardware safety recommendation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]
+{fig2_leak_vs_T.png}
+\caption{Mains and double-frequency mixing-image
+leakage versus integration time.}
+\label{fig:leak}
+\end{figure}
+
+% ==================================================
+% 6. PROPOSED IMPROVEMENTS
+% ==================================================
+
+\section{Proposed Improvements}
+
+\subsection{M1: Comb-Locked Integration}
+
+The rectangular integration-window response is
+
+\begin{equation}
+H(f)=\frac{\sin(\pi fT)}{\pi fT}.
+\end{equation}
+
+Its zeros occur at
+
+\begin{equation}
+f=\frac{k}{T},\qquad k=1,2,\ldots
+\end{equation}
+
+For $T=0.1$ s, the zeros are spaced by 10 Hz.
+Consequently, the 60 Hz double-frequency image
+($2f_0$), 50 Hz mains and 150 Hz harmonic all
+fall on ideal averaging nulls.
+
+The 50 Hz and 150 Hz components mix to 20 Hz
+and 120 Hz offsets relative to the 30 Hz probe;
+these also fall on the 10 Hz comb. A 60 Hz
+mains component, if present, would likewise
+mix to a 30 Hz offset and be nulled.
+
+The simulated leakage at $T=0.1$ s is
+$6.71\times10^{-19}$ for mains and approximately
+$2.22\times10^{-16}$ for the mixing image.
+
+\textit{Cost:} Integration must be synchronised
+with the probe and interference frequencies.
+Clock mismatch and non-integer windows degrade
+the nulls.
+
+\subsection{M2: Coherent Probe Subtraction}
+
+The estimated probe can be reconstructed as
+
+\begin{equation}
+\hat p(t)=
+\operatorname{Re}
+\left\{I_0\hat Z(t)e^{j\omega_0t}\right\}.
+\end{equation}
+
+The cleaned signal is
+
+\begin{equation}
+x_{\mathrm{clean}}(t)=x(t)-\hat p(t).
+\end{equation}
+
+Unlike a fixed notch, this approach can remove
+the probe carrier and its motion-related
+modulation sidebands.
+
+\begin{table}[t]
+\centering
+\caption{Residual RMS in the 1--45 Hz band.
+Metric: RMS of cleaned signal minus true EEG;
+true EEG is 10 $\mu$V RMS.}
+\label{tab:probe}
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Motion & Current & Notch & Coherent\\
+ & & ($\mu$V) & ($\mu$V)\\
+\midrule
+0\% & 1 $\mu$A & 0.97 & 1.14\\
+5\% & 1 $\mu$A & 31.56 & 9.04\\
+5\% & 100 nA & 3.31 & 1.44\\
+20\% & 1 $\mu$A & 136.73 & 38.24\\
+20\% & 100 nA & 13.70 & 3.94\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 5\% and 20\% motion, coherent subtraction
+reduces the residual by approximately 3.5 times.
+At 100 nA and 20\% motion, the residual is
+3.94 $\mu$V, below the 10 $\mu$V reference EEG.
+
+\textbf{Cost to EEG:} Coherent subtraction also
+distorts physiological content close to the
+probe frequency. For a rectangular estimator,
+the approximate residual gain is
+
+\begin{equation}
+G_{\mathrm{EEG}}(f)=
+\left|1-\operatorname{sinc}((f-f_0)T)\right|,
+\end{equation}
+
+where $\operatorname{sinc}(u)=\sin(\pi u)/(\pi u)$.
+
+At $T=0.1$ s, the simulated spectral-hole
+analysis gives more than 20 dB attenuation
+within $\pm2.51$ Hz, more than 6 dB within
+$\pm6.04$ Hz and more than 3 dB within
+$\pm7.56$ Hz of the probe.
+
+The subtraction also introduces approximately
+$T/2=50$ ms delay. It therefore cannot be
+described as preserving all EEG frequencies.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]
+{fig4_probe_removal.png}
+\caption{EEG-band spectral density after notch
+filtering and coherent subtraction under motion.}
+\label{fig:probe}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]
+{fig5_eeg_hole.png}
+\caption{Frequency-dependent EEG residual gain
+after coherent probe subtraction.}
+\label{fig:hole}
+\end{figure}
+
+\subsection{M3: Multi-Frequency Identification}
+
+One complex measurement cannot uniquely identify
+$R_s$, $R_p$ and $C_p$. Two probe frequencies
+provide four real observations, enabling a
+three-parameter fit.
+
+A nonlinear least-squares estimator is
+
+\begin{equation}
+\min_{R_s,R_p,C_p}
+\sum_{k=1}^{2}
+\left|Z_{\mathrm{model}}(f_k)-\hat Z(f_k)\right|^2.
+\end{equation}
+
+A frequency near the corner frequency is
+important because above $f_c$, the contribution
+of $R_p$ becomes progressively less observable.
+
+\begin{table}[t]
+\centering
+\caption{Relative standard deviation of fitted
+parameters in the two-tone stress simulation.}
+\label{tab:tones}
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Tone pair & $R_s$ & $R_p$ & $C_p$\\
+ & & &\\
+\midrule
+10 and 80 Hz
+& $1.01\times10^{-2}$
+& $8.62\times10^{-4}$
+& $1.20\times10^{-3}$\\
+60 and 90 Hz
+& $2.02\times10^{-2}$
+& $2.63\times10^{-2}$
+& $2.00\times10^{-3}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 10/80 Hz pair gives approximately 30 times
+lower relative standard deviation in $R_p$
+than the 60/90 Hz pair in the specified
+stress simulation.
+
+The 10 Hz tone is close to the corner frequency
+and improves sensitivity to $R_p$. However,
+it also occupies the alpha EEG region.
+
+The possible nonlinear intermodulation products
+of the 10/80 Hz pair include 150 Hz and 50 Hz
+components. These coincide with interference
+frequencies in the model and lie on the
+10 Hz-spaced averaging nulls when $T=0.1$ s.
+This is an analytical frequency-placement
+argument, not a nonlinear hardware simulation:
+the present fitting model is linear and does
+not generate or quantify nonlinear products.
+
+\textit{Cost:} Two tones require additional
+generation and demodulation resources. Probe
+currents must be shared, the clock must be
+synchronised and model mismatch must be monitored.
+
+\subsection{M4: Adaptive Phasor Tracking}
+
+The changing probe phasor can be represented
+using a two-state model:
+
+\begin{equation}
+\mathbf{s}_{k+1}=\mathbf{s}_k+\mathbf{w}_k
+\end{equation}
+
+with measurement equation
+
+\begin{equation}
+x_k=\mathbf{h}_k^T\mathbf{s}_k+v_k,
+\end{equation}
+
+where $\mathbf{s}_k$ contains the in-phase and
+quadrature components.
+
+A Kalman estimator tracks the phasor, while
+innovation-based gating increases its process
+noise following abrupt changes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]
+{fig3_tracking.png}
+\caption{Simulated comparison of boxcar and
+adaptive phasor tracking following an ETI step.}
+\label{fig:tracking}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Static error and 2\% settling time.}
+\label{tab:kalman}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Estimator & Static RMS & Settling\\
+\midrule
+Boxcar 1 s & $2.15\times10^{-6}$ & 790 ms\\
+Boxcar 0.1 s & $9.62\times10^{-6}$ & 90 ms\\
+Kalman & $3.23\times10^{-5}$ & 41 ms\\
+Gated Kalman & $7.10\times10^{-5}$ & 9 ms\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gating improves settling time from 90 to 9 ms
+but increases static error by approximately
+seven times relative to the 0.1 s boxcar.
+
+The benefit is latency, not improved static
+accuracy. Gated tracking is therefore optional.
+
+% ==================================================
+% 7. COMBINED RESULTS
+% ==================================================
+
+\section{Combined Results and Discussion}
+
+The four improvements address different
+limitations and should not be interpreted as
+one fully validated integrated hardware system.
+
+\begin{table}[t]
+\centering
+\caption{Baseline and proposed design trade-offs.}
+\label{tab:summary}
+\small
+\begin{tabular}{@{}p{1.45cm}p{2.1cm}p{2.1cm}@{}}
+\toprule
+Aspect & Baseline & Proposed\\
+\midrule
+Probe & 30 Hz, 1 $\mu$A & 10/80 Hz, 50 nA each\\
+Dynamic range & 81 dB & Lower probe amplitude\\
+Leakage & Up to 6\% image error & Comb nulls\\
+Removal & Fixed notch & Coherent subtraction\\
+ETI estimate & Single-frequency & Two-frequency fit\\
+Tracking & 90 ms boxcar & 9 ms gated Kalman\\
+New costs & Simpler system & Two tones, clock
+synchronisation and EEG spectral hole\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two-tone fitting results were obtained with
+a 1 s stress-test window, whereas the comb and
+probe-removal analyses use their separately
+specified integration conditions. The table is
+therefore a comparison of design modules, not
+a measured end-to-end result.
+
+The simulations demonstrate that static accuracy,
+EEG preservation and tracking speed cannot all
+be maximised independently. A practical design
+must select its probe current, integration time
+and estimator according to the intended use.
+
+% ==================================================
+% 8. LIMITATIONS
+% ==================================================
+
+\section{Limitations}
+
+This study uses synthetic EEG rather than
+recorded human ear-EEG. The Randles model is
+representative and does not fully describe
+constant-phase behaviour, nonlinear electrode
+interfaces or complex motion artefacts.
+
+The Kalman process-noise and gating parameters
+are simulation-dependent and have not been
+optimised experimentally. The two-tone model
+assumes linear impedance and does not quantify
+hardware intermodulation distortion.
+
+No hardware measurements, patient-current
+compliance tests or clinical validation are
+claimed. Electrical safety and the applicable
+IEC 60601 requirements must be evaluated
+before implementation.
+
+% ==================================================
+% 9. CONCLUSION
+% ==================================================
+
+\section{Conclusion}
+
+I/Q lock-in detection can recover a known
+sinusoidal impedance probe from overlapping
+EEG with approximately $10^3$ margin in
+noise-limited accuracy relative to a nominal
+1\% requirement. The principal practical
+limitations are therefore dynamic range,
+probe contamination, interference leakage,
+tracking latency and circuit identifiability
+rather than white-noise performance.
+
+Comb-locked integration, coherent probe
+subtraction, multi-frequency identification
+and adaptive phasor tracking offer complementary
+mitigations. Each introduces a trade-off,
+including clock synchronisation, EEG spectral
+distortion, additional hardware complexity
+or degraded static precision.
+
+The results establish a simulation-based
+engineering framework. Hardware implementation,
+front-end optimisation, electrical-safety
+assessment and experimental validation remain
+necessary future steps.
+
+% ==================================================
+% REFERENCES
+% ==================================================
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
