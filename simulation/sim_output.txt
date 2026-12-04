@@ -1,0 +1,51 @@
+|Z(30 Hz)| = 112.7 kOhm, angle = -72.3 deg, A = 112.73 mV
+local noise density at f0: 0.272 uV/rtHz
+T= 0.10s  MC rel.err=1.08e-05   theory e_n/(A*sqrt(T))=7.63e-06
+T= 0.20s  MC rel.err=8.36e-06   theory e_n/(A*sqrt(T))=5.40e-06
+T= 0.50s  MC rel.err=4.32e-06   theory e_n/(A*sqrt(T))=3.41e-06
+T= 1.00s  MC rel.err=2.91e-06   theory e_n/(A*sqrt(T))=2.41e-06
+T= 2.00s  MC rel.err=1.85e-06   theory e_n/(A*sqrt(T))=1.71e-06
+SNR gain vs 100 Hz band: T=0.1s -> B_n=5.0 Hz -> G=10 (10.0 dB)
+SNR gain vs 100 Hz band: T=1.0s -> B_n=0.5 Hz -> G=100 (20.0 dB)
+mains leakage: worst 4.38e-04; at T=0.1 s 6.71e-19
+2f0 image leakage: worst over T grid 6.01e-02; at T=0.1 s 2.22e-16; at T=0.0968*? (T=0.075): 3.16e-02
+boxcar 1.0 s               static rms err=2.15e-06   2%-settling after step=    790 ms
+boxcar 0.1 s               static rms err=9.62e-06   2%-settling after step=     90 ms
+Kalman+mains states        static rms err=3.23e-05   2%-settling after step=     41 ms
+Kalman+mains, gated        static rms err=7.10e-05   2%-settling after step=      9 ms
+stress: I0=50 nA, +5 uV/rtHz EMG, T=1 s
+10 & 80 Hz (IM-safe)   rel.std (Rs,Rp,Cp) = 1.01e-02, 8.62e-04, 1.20e-03
+30 & 90 Hz (IM-safe)   rel.std (Rs,Rp,Cp) = 1.19e-02, 5.97e-03, 1.22e-03
+30 & 60 Hz (IM-safe)   rel.std (Rs,Rp,Cp) = 1.50e-02, 7.71e-03, 1.15e-03
+10 & 70 Hz (IM hits 50) rel.std (Rs,Rp,Cp) = 9.87e-03, 1.20e-03, 1.26e-03
+60 & 90 Hz (both on slope) rel.std (Rs,Rp,Cp) = 2.02e-02, 3.63e-02, 2.00e-03
+true |Z(10Hz)| = 286.1 kOhm
+  Rp=   150k : true |Z(10)|= 146.3k   naive 1/f extrapolation from 30 Hz= 289.6k
+  Rp=   500k : true |Z(10)|= 286.1k   naive 1/f extrapolation from 30 Hz= 338.2k
+  Rp=  1500k : true |Z(10)|= 332.7k   naive 1/f extrapolation from 30 Hz= 341.2k
+
+leftover (probe residue + notch damage) in 1-45 Hz, uV rms  [EEG itself = 10 uV]
+ETI motion depth=0.00, I0= 1000 nA (A= 112.7 mV): notch    0.97 | coherent subtraction    1.14
+ETI motion depth=0.00, I0=  100 nA (A=  11.3 mV): notch    0.99 | coherent subtraction    1.16
+ETI motion depth=0.05, I0= 1000 nA (A= 112.7 mV): notch   31.56 | coherent subtraction    9.04
+ETI motion depth=0.05, I0=  100 nA (A=  11.3 mV): notch    3.31 | coherent subtraction    1.44
+ETI motion depth=0.20, I0= 1000 nA (A= 112.7 mV): notch   136.73 | coherent subtraction   38.24
+ETI motion depth=0.20, I0=  100 nA (A=  11.3 mV): notch   13.70 | coherent subtraction    3.94
+static: tone residue notch 0.01 uV (146 dB), coherent 0.003 uV (150 dB)
+
+I0 sweep (f0=30 Hz, T=0.1 s):  A, dynamic range vs 10 uV EEG, ADC bits (1 uV LSB, +-1.5A), rel.|Z| err from EEG+amp (0.27 uV/rtHz) and EMG-burst (5 uV/rtHz), mains-leak if T not null (200 uV mains)
+I0=     10 nA  A=    1.13 mV  DR= 41.0 dB  bits= 11.7  err_EEG=7.6e-04  err_EMG=1.4e-02  mains-leak-worst=3.9e-03
+I0=     50 nA  A=    5.64 mV  DR= 55.0 dB  bits= 14.0  err_EEG=1.5e-04  err_EMG=2.8e-03  mains-leak-worst=7.8e-04
+I0=    100 nA  A=   11.27 mV  DR= 61.0 dB  bits= 15.0  err_EEG=7.6e-05  err_EMG=1.4e-03  mains-leak-worst=3.9e-04
+I0=   1000 nA  A=  112.73 mV  DR= 81.0 dB  bits= 18.4  err_EEG=7.6e-06  err_EMG=1.4e-04  mains-leak-worst=3.9e-05
+I0=  10000 nA  A= 1127.30 mV  DR=101.0 dB  bits= 21.7  err_EEG=7.6e-07  err_EMG=1.4e-05  mains-leak-worst=3.9e-06
+
+--- analytic worked numbers ---
+|Z(10 Hz)| =  286.1 kOhm, phase  -54.2 deg
+|Z(30 Hz)| =  112.7 kOhm, phase  -72.3 deg
+|Z(70 Hz)| =   50.1 kOhm, phase  -73.0 deg
+corner fc = 1/(2 pi Rp Cp) = 6.77 Hz
+probe voltage 112.7 mV vs EEG 10 uV -> 81.0 dB
+bits for 1 uV LSB over +-1.5*A: 18.4
+shunt error |Z|/R_shunt for 10 Mohm: 1.1 %
+current-source Rout needed for 0.1% error: 113 Mohm
