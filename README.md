@@ -8,7 +8,7 @@
 
 This undergraduate research project studies continuous electrode–tissue interface (ETI) impedance tracking in ear-EEG using in-phase/quadrature (I/Q) lock-in amplification.
 
-The work uses a representative Randles-type equivalent circuit and synthetic EEG. It evaluates the lock-in estimator and several mitigation modules through numerical simulations.
+The study uses a representative Randles-type equivalent circuit and synthetic EEG. It evaluates lock-in estimation and mitigation modules through numerical simulations.
 
 ## Methods covered
 
@@ -21,34 +21,42 @@ The work uses a representative Randles-type equivalent circuit and synthetic EEG
 - Two-frequency impedance parameter fitting
 - Adaptive phasor/Kalman tracking
 
-## Repository contents
+## Files currently committed
 
-- `simulation/eti_sim.py` — simulation source code
+- `references.bib` — bibliography from the uploaded Overleaf source export
 - `simulation/sim_output.txt` — recorded simulation output
-- `references.bib` — bibliography from the Overleaf source export
-- `source-export-before-final-pdf-revisions/main.tex` — original LaTeX source export
+- `.gitignore` — LaTeX/Python/editor ignore rules
 
-## Important source-status note
+## Files still to add
 
-The uploaded Overleaf ZIP contains the LaTeX source and figure assets as exported on 4 December 2026. That source snapshot predates several corrections present in the subsequently uploaded five-page PDF. It is deliberately stored under `source-export-before-final-pdf-revisions/` and is **not represented as the final corrected LaTeX source**.
+The source ZIP and the latest PDF are available in the ChatGPT conversation, but the GitHub connector operations available here do not provide direct binary attachment upload. The following files are therefore **not yet committed**:
 
-The latest PDF, `Mathews V Manoj Submission.pdf`, and the five PNG figure assets have not yet been committed to this repository because the connected GitHub file operations available in this session support text files but do not provide a direct binary-file upload from the conversation attachments. They must be added using Git locally (instructions below).
+- `main.tex` — Overleaf source (the supplied source export predates the corrections in the latest PDF)
+- All five PNG figure assets
+- `eti_sim.py` — exact original simulation source
+- `Mathews V Manoj Submission.pdf` — latest five-page PDF
 
-## Reproducibility
+The original LaTeX source export is not yet suitable to be represented as the final corrected source: it still contains pre-correction values/wording in Table 6, the dynamic-range discussion, and the Kalman description. Do not compile or cite it as the source of the corrected PDF without applying the correction brief first.
 
-The simulation script and its saved output are included. A fresh run requires Python with NumPy, SciPy, and Matplotlib installed. The paper's results are simulation-based; no hardware, clinical, or electrical-safety validation is claimed.
+## Add the remaining files locally
 
-## Add the remaining binary assets locally
-
-After cloning this repository, copy the five original PNG files from the Overleaf ZIP into `source-export-before-final-pdf-revisions/` and copy the latest PDF into the repository root. Then run:
+1. Download/keep the Overleaf source ZIP and extract it.
+2. Copy the five original PNG files and `main.tex` into the repository after applying the correction brief to the LaTeX source.
+3. Copy the exact original `eti_sim.py` and the latest PDF into the repository root/folders.
+4. From the cloned repository, run:
 
 ```bash
 git add .
-git commit -m "Add final PDF and original figure assets"
+git status
+git commit -m "Add corrected LaTeX source, figures, simulation and final PDF"
 git push
 ```
 
-Do not describe the original LaTeX export as matching the corrected PDF until the LaTeX corrections have been applied and the source has been recompiled and checked.
+## Reproducibility and scope
+
+The reported results are simulation-based. The study uses synthetic EEG and a representative Randles model; no hardware, clinical, or electrical-safety validation is claimed.
+
+The saved output is a historical record from the supplied simulation run. A new run should be performed from the exact source before describing the results as freshly reproduced.
 
 ## License
 
